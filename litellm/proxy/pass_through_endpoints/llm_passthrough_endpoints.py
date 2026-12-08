@@ -4205,10 +4205,17 @@ def _join_url_paths(base_url: httpx.URL, path: str, custom_llm_provider: litellm
     """
     Properly joins a base URL with a path, preserving any existing path in the base URL.
     """
+    endpoint_path: Final = (
+        path.removeprefix("/v1")
+        if custom_llm_provider == litellm.LlmProviders.OPENAI
+        and base_url.path.rstrip("/").endswith("/openai/v1")
+        and path.startswith("/v1/")
+        else path
+    )
     # Combine paths via the shared helper so any '..' in the path cannot
     # climb above the configured base path.
     joined_path_str = str(
-        base_url.copy_with(path=HttpPassThroughEndpointHelpers.join_base_and_endpoint_path(base_url, path))
+        base_url.copy_with(path=HttpPassThroughEndpointHelpers.join_base_and_endpoint_path(base_url, endpoint_path))
     )
 
     # Apply OpenAI-specific path handling for both branches

@@ -4325,6 +4325,30 @@ def test_openai_passthrough_forwards_verbatim_to_openai(
 
 
 @pytest.mark.parametrize(
+    ("method", "resource"),
+    [
+        ("POST", "containers"),
+        ("POST", "containers/cntr_probe/files"),
+        ("POST", "responses"),
+        ("GET", "containers/cntr_probe/files/cfile_probe/content"),
+    ],
+)
+def test_openai_passthrough_uses_the_configured_azure_v1_path(
+    openai_passthrough_client: TestClient, monkeypatch: pytest.MonkeyPatch, method: str, resource: str
+) -> None:
+    azure_base: Final = "https://sandbox.openai.azure.com/openai/v1"
+    monkeypatch.setenv("OPENAI_API_BASE", f"{azure_base}/")
+    with respx.mock(assert_all_called=False) as upstream:
+        upstream.request(method, f"{azure_base}/{resource}").mock(
+            return_value=httpx.Response(200, content=b"upstream payload")
+        )
+        upstream.route().mock(return_value=httpx.Response(404))
+        response: Final = openai_passthrough_client.request(method, f"/openai_passthrough/v1/{resource}")
+
+    assert (response.status_code, response.content) == (200, b"upstream payload")
+
+
+@pytest.mark.parametrize(
     ("method", "client_base_path", "path", "client_headers", "upstream_openai_beta"),
     [
         pytest.param(
